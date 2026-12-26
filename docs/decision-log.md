@@ -102,3 +102,9 @@ Security + code review of the first build produced these changes:
 - **Tool-call error logs strip URLs** (query strings never reach the logs). Browser manager closes a browser that finished launching after `close()`.
 - **Compose**: `init: true` (reap Chromium children) and explicit `name: browser-qa-net` for the bridge network.
 - **Tests**: +11 (62 total) covering loopback-through-proxy blocking, blocked subresources, console cap, evaluate caps, redirect guard firing before Chromium's own limit, proxy isolation (GET/CONNECT/response cap), auth-before-body-parse, object viewport, schema rejection of 13 steps, `ALLOWED_HOSTS`/loopback and IPv6 edge cases.
+
+## D16 — No `WWW-Authenticate` challenge on 401 (2026-12-26)
+
+**Decision:** 401 responses carry only the JSON-RPC error body (`-32001 Unauthorized`); they do **not** include a `WWW-Authenticate: Bearer …` header.
+
+**Why:** The MCP auth spec treats a 401 with a Bearer challenge as "OAuth required" and clients start OAuth discovery (`.well-known/oauth-protected-resource`, dynamic registration) instead of sending the static `Authorization` header from their config. Observed live with NanoClaw's agent container (opencode-ai 1.4.17): `browser-qa-mcp` failed with "mcp server requires authentication" while another remote MCP server whose 401 has no challenge header connected fine with the same header config. Removing the challenge header made static bearer tokens work. Auth is still fail-closed; only the challenge hint is omitted. A regression test asserts the header is absent.

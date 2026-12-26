@@ -62,7 +62,8 @@ test("/mcp rejects missing, wrong and non-bearer credentials with 401", async ()
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     assert.equal(response.status, 401, `header ${JSON.stringify(header)} should be rejected`);
-    assert.match(response.headers.get("www-authenticate") ?? "", /Bearer/);
+    // No WWW-Authenticate challenge: it would push MCP clients into OAuth discovery.
+    assert.equal(response.headers.get("www-authenticate"), null);
     const body = (await response.json()) as { error: { code: number } };
     assert.equal(body.error.code, -32001);
   }

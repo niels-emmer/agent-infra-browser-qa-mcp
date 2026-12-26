@@ -196,7 +196,7 @@ Tool-level failures come back as an MCP tool result with `isError: true` and a t
 
 Stable codes: `scheme_not_allowed`, `credentials_not_allowed`, `invalid_url`, `dns_resolution_failed`, `ip_denied`, `ip_private_denied`, `url_blocked` (redirected to a disallowed target), `navigation_failed`, `selector_timeout`, `screenshot_failed`, `evaluate_failed`, `a11y_failed`, `result_too_large`, `screenshot_too_large`, `server_busy`, `invalid_viewport`, `invalid_steps`.
 
-HTTP/JSON-RPC errors: `401` (`-32001` Unauthorized) for a missing/wrong token on any path except `/healthz`; `406` when the MCP `Accept` header lacks `application/json` or `text/event-stream`; `405` on `GET`/`DELETE /mcp`; `400` (`-32700`) on malformed JSON; `413` on a body over 1 MB; `404` (`-32601`) on unknown paths (with a valid token).
+HTTP/JSON-RPC errors: `401` (`-32001` Unauthorized) for a missing/wrong token on any path except `/healthz` — the 401 deliberately carries no `WWW-Authenticate` challenge, so MCP clients use their configured static bearer header instead of starting OAuth discovery; `406` when the MCP `Accept` header lacks `application/json` or `text/event-stream`; `405` on `GET`/`DELETE /mcp`; `400` (`-32700`) on malformed JSON; `413` on a body over 1 MB; `404` (`-32601`) on unknown paths (with a valid token).
 
 ## URL policy
 

@@ -21,6 +21,21 @@ function tokenMatches(authorization: string | undefined, expected: string): bool
   return timingSafeEqual(digest(match[1]), digest(expected));
 }
 
+/**
+ * Non-secret diagnostics for a failed auth: whether a bearer header was
+ * present and a short hash prefix (never the token itself) so an operator can
+ * tell "missing header" from "wrong token" from the logs.
+ */
+function authFailureDiagnostics(authorization: string | undefined, expected: string): Record<string, unknown> {
+  const match = authorization ? /^Bearer\s+(\S+)$/i.exec(authorization.trim()) : null;
+  return {
+    authorization_present: Boolean(authorization),
+    bearer_scheme: Boolean(match?.[1]),
+    presented_sha256_prefix: match?.[1] ? digest(match[1]).toString("hex").slice(0, 12) : null,
+    expected_sha256_prefix: digest(expected).toString("hex").slice(0, 12),
+  };
+}
+
 function jsonRpcError(res: Response, status: number, code: number, message: string, extraHeaders: Record<string, string> = {}): void {
   for (const [key, value] of Object.entries(extraHeaders)) res.setHeader(key, value);
   res.status(status).json({ jsonrpc: "2.0", error: { code, message }, id: null });
@@ -75,9 +90,15 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     if (!tokenMatches(req.header("authorization"), config.token)) {
-      jsonRpcError(res, 401, -32001, "Unauthorized: a valid Authorization: Bearer token is required.", {
-        "WWW-Authenticate": 'Bearer realm="browser-qa-mcp"',
+      // Deliberately NO `WWW-Authenticate: Bearer` challenge here: MCP clients
+      // treat a Bearer challenge + 401 as "OAuth required" and start the OAuth
+      // discovery flow instead of using the static Authorization header from
+      // their config. The log fields are hash prefixes only (never the token).
+      logger.warn("auth_failed", {
+        path: req.path,
+        ...authFailureDiagnostics(req.header("authorization"), config.token),
       });
+      jsonRpcError(res, 401, -32001, "Unauthorized: a valid Authorization: Bearer token is required.");
       return;
     }
     next();
