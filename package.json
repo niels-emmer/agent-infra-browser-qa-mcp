@@ -1,0 +1,38 @@
+{
+  "name": "browser-qa-mcp",
+  "version": "0.1.0",
+  "description": "Shared headless-browser QA service exposing an MCP server over Streamable HTTP (inspect, screenshot, evaluate, a11y, run_flow).",
+  "type": "module",
+  "main": "dist/index.js",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint .",
+    "test": "tsx --test test/*.test.ts",
+    "test:unit": "tsx --test test/url-policy.test.ts test/auth.test.ts",
+    "fixture": "tsx test/fixture-server.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "express": "5.3.0",
+    "playwright": "1.66.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

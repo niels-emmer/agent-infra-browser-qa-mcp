@@ -1,0 +1,104 @@
+# Decision log
+
+## D1 — Node 22 + TypeScript + Playwright + official MCP SDK (2026-12-26)
+
+**Decision:** Node 22/TypeScript, Playwright (Chromium headless shell), `@modelcontextprotocol/sdk` Streamable HTTP transport, Express 5, zod 4.
+
+**Why:** Playwright is the strongest headless-browser API for the required surfaces (console/network events, screenshots, `ariaSnapshot`, interaction flows, `page.evaluate`). The official MCP SDK ships Streamable HTTP server + `McpServer.registerTool` with zod schemas, so MCP is a thin layer. One runtime for server and browser automation; matches the existing MCP servers in this portfolio (TypeScript + SDK + Express). Python/FastAPI would have given `/openapi.json` for free, but the SDK-native MCP + one-language stack is simpler here; OpenAPI is generated from the same zod schemas via `z.toJSONSchema` instead.
+
+**Rejected:** Python/FastAPI + Playwright (two toolchains for tests and server, MCP SDK less mature for Python), Puppeteer (weaker a11y snapshots), browserless (the ~3–4 GB image we are replacing).
+
+## D2 — Five tools; fold console/network into inspect_page (2026-12-26)
+
+**Decision:** v1 exposes `inspect_page`, `screenshot`, `evaluate`, `a11y`, `run_flow`. Console messages, failed requests and the request list are returned by `inspect_page` instead of separate `console`/`network` tools.
+
+**Why:** One call answers "does this page load cleanly?" without the agent coordinating three tools. Smaller surface = fewer wrong tool choices. `include_requests: true` gives the focused network view when needed. Limits: 50 console errors/warnings, 50 failed requests, 100 requests.
+
+## D3 — Stateless, no database (2026-12-26)
+
+**Decision:** No SQLite, no volume, no persistence. Each tool call gets a fresh browser context and discards it; each `/mcp` request gets a fresh McpServer/transport with no session IDs.
+
+**Why:** v1 explicitly excludes cookies/login/session state; nothing needs storing. No backup/restore, no migrations, no data-at-rest exposure. Backups become a non-issue and the container is genuinely disposable.
+
+## D4 — Egress proxy with DNS pinning as the enforcement point (2026-12-26)
+
+**Decision:** Chromium is launched with `--proxy-server` pointing at an in-process forward proxy, `--proxy-bypass-list=<-loopback>` and `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`. The proxy runs the full URL policy (scheme, credentials, hostname, DNS resolve, all-IP CIDR checks) on every HTTP request, CONNECT tunnel and WS upgrade, and connects to the validated IP. The tool handler also pre-checks the URL before opening a browser.
+
+**Why:** A single pre-navigation check is bypassable by redirects, DNS rebinding (pre-check resolves one IP, browser resolves another) and subresources. With the proxy as the only egress path, every request is re-checked and pinned. `--host-resolver-rules` makes direct DNS fail so the browser cannot sidestep the proxy; `EXCLUDE 127.0.0.1` is needed so Chromium can reach the local proxy.
+
+**Trade-off:** One extra in-process hop per request; WebSocket upgrade proxying is basic (plain `ws://` only). TLS is end-to-end (CONNECT tunnel) — the proxy sees SNI/host but not content.
+
+## D5 — URL policy: default allow LAN /24 + public, always-deny metadata (2026-12-26)
+
+**Decision:** Default allowed private CIDR is `192.168.101.0/24`; public internet is allowed via fallthrough. Always-denied (non-overridable): link-local incl. `169.254.169.254`, `fd00:ec2::254`, `0.0.0.0/8`, multicast, reserved, unspecified, NAT64, 6to4. Default-private-denied (overridable via `ALLOWED_CIDRS`/`ALLOWED_HOSTS`): loopback, RFC1918, CGNAT, IPv6 ULA, documentation ranges. `DENIED_CIDRS` wins over `ALLOWED_CIDRS`. All resolved IPs must pass.
+
+**Why:** Agents need to test the home LAN services (`192.168.101.0/24`) and public sites; metadata/link-local must never be reachable even by misconfiguration. Configurable via `ALLOWED_CIDRS` / `DENIED_CIDRS` / `ALLOWED_HOSTS`.
+
+## D6 — `--no-sandbox`, accepted risk AR-1 (2026-12-26)
+
+**Decision:** Chromium runs with `--no-sandbox --disable-setuid-sandbox` inside a non-root, `cap_drop: ALL`, `no-new-privileges`, `read_only` container on its own bridge.
+
+**Why:** Chromium's SUID/namespace sandbox cannot initialise under `cap_drop ALL` + `no-new-privileges` + non-root without extra capabilities (`SYS_ADMIN`) or a custom seccomp profile, which would weaken container isolation more than they help. Container-level isolation plus the URL policy are the compensating controls. Documented in `docs/threat-models/browser-qa-mcp.md` (AR-1).
+
+## D7 — Slim image: `node:22-bookworm-slim` + Chromium headless shell (2026-12-26)
+
+**Decision:** Two-stage Dockerfile; runtime installs OS deps (`playwright install-deps chromium`) and only the headless shell (`playwright install --only-shell chromium`) into `/ms-playwright`.
+
+**Why:** The homeserver root fs runs near 90% full; the existing `browserless/chrome` image is ~3–4 GB. The headless shell is ~100 MB download and avoids the full Chromium + channel builds. Built on the Mac for `linux/amd64` and shipped as `docker save | gzip` because the host has no registry access.
+
+## D8 — Read-only rootfs with `/tmp` tmpfs; `HOME=/tmp` (2026-12-26)
+
+**Decision:** Container `read_only: true`, tmpfs at `/tmp` (`noexec,nosuid,nodev,size=256m`), `HOME=/tmp`, `XDG_*_HOME=/tmp/...`, `--disable-dev-shm-usage` so Chromium's profile, cache and shm files stay in `/tmp`.
+
+**Why:** Hardening requirement; Chromium needs a writable profile/cache/tmp directory, `/tmp` is the only writable path and holds no state across restarts.
+
+## D9 — LAN bind via compose, fixed container port 8788 (2026-12-26)
+
+**Decision:** `ports: ["192.168.101.252:${PORT:-8788}:8788"]`, `environment: PORT: "8788"` (overrides `.env` so the container port cannot drift), own bridge `browser-qa-net` (not `proxy-net`), no nginx-proxy-manager.
+
+**Why:** LAN-only, never `0.0.0.0`, no shared network with other stacks, not internet-facing. Binding the container to `0.0.0.0` internally is required for the docker port mapping to reach it; the host-side publish is the LAN constraint.
+
+## D10 — Auth: fail-closed token, only `/healthz` open (2026-12-26)
+
+**Decision:** `MCP_TOKEN` or `MCP_TOKEN_FILE` (≥16 chars) required at startup or the process exits. Constant-time digest compare of the bearer token. Every path except `GET /healthz` (including `/openapi.json`) requires the bearer token.
+
+**Why:** Requirement: `/healthz` is the only unauthenticated path. Fail-closed avoids an accidentally open browser-execution service.
+
+## D11 — Concurrency 1 by default (2026-12-26)
+
+**Decision:** `MAX_CONCURRENCY=1` (allowed 1–2), queue with timeout (`QUEUE_TIMEOUT_MS`, default 30 s), `mem_limit 1g`, `pids_limit 256`. Tests default to 1 as well.
+
+**Why:** The homeserver is a small shared host (7 GB RAM, several GB already used by other containers). One Chromium context at a time keeps memory predictable; agents that fire parallel calls queue briefly instead of failing. Raise to 2 only if observed need.
+
+## D12 — JSON responses for Streamable HTTP; no SSE, no sessions (2026-12-26)
+
+**Decision:** `StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })` per request; `GET`/`DELETE /mcp` → 405.
+
+**Why:** Stateless server, no server-initiated messages; JSON responses are simpler for curl/agents and work with standard MCP clients. No session lifecycle to leak.
+
+## D13 — No axe-core in v1 (2026-12-26)
+
+**Decision:** `a11y` returns Playwright's `ariaSnapshot` only. axe-core deferred.
+
+**Why:** The ARIA snapshot already gives structure/roles/names to an agent and Playwright ships it. axe-core is another dependency (MPL-2.0) and injects a large script; the "optionally if cheap" bar was not met for v1. Revisit if agents need concrete rule violations.
+
+## D14 — Structured JSON logs to stdout; no secrets (2026-12-26)
+
+**Decision:** One JSON object per line: `request` (method, path, status, duration_ms), `tool_call` (tool, ok, duration_ms, truncated error), `egress_blocked` (host, code, reason), lifecycle events. Never tokens, Authorization headers or query strings.
+
+**Why:** `docker logs` friendly, greppable, auditable; no secret/PII leakage (rule 13).
+
+## D15 — Post-review hardening (2026-12-26)
+
+Security + code review of the first build produced these changes:
+
+- **Loopback cannot be opened by `ALLOWED_HOSTS` alone** — loopback requires an explicit `ALLOWED_CIDRS` entry. `DENIED_CIDRS` still wins over both.
+- **IPv4-compatible / IPv4-translated IPv6** (`::/96`, `::ffff:0:0:0/96`) added to `ALWAYS_DENIED_CIDRS`; `192.88.99.0/24` added to the default-private-deny list.
+- **Egress proxy hardening** — `CONNECT`/upgrade upstream sockets get the 20 s idle timeout; a `CONNECT` error after the tunnel is established destroys the socket instead of writing a 502 into the tunnel; malformed CONNECT authorities are rejected; hop-by-hop headers are stripped from forwarded HTTP requests; WebSocket upgrades rewrite `Host` to the validated target; `parseAuthority` rejects unbracketed hosts containing `:`.
+- **Browser-side request guard** aborts non-`http(s)`/`data:`/`blob:`/`about:` schemes (e.g. `file:`) instead of continuing them.
+- **Auth gate runs before JSON body parsing** — unauthenticated requests get 401 before any body is parsed; covered by a test.
+- **One overall timeout budget per call** — post-navigation waits and screenshots use the remaining budget rather than a second full timeout.
+- **Evaluate result caps count UTF-8 bytes** (not UTF-16 code units); `run_flow` evaluate steps share the same serialisation check and now report a `code` on the failing step and summary.
+- **Tool-call error logs strip URLs** (query strings never reach the logs). Browser manager closes a browser that finished launching after `close()`.
+- **Compose**: `init: true` (reap Chromium children) and explicit `name: browser-qa-net` for the bridge network.
+- **Tests**: +11 (62 total) covering loopback-through-proxy blocking, blocked subresources, console cap, evaluate caps, redirect guard firing before Chromium's own limit, proxy isolation (GET/CONNECT/response cap), auth-before-body-parse, object viewport, schema rejection of 13 steps, `ALLOWED_HOSTS`/loopback and IPv6 edge cases.
