@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-test
+coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+test
+docs
+*.md
+*.log
+.DS_Store
+playwright-report
+test-results
