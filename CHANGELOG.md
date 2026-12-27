@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+- Added `INSTALL.md` ("ask your agent to install it" prompt) and a suite note in `README.md`/`AGENTS.md`;
+  browser-qa-mcp is the sixth member of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite.
+
 ## [0.1.0] — 2026-12-26
 
 Initial release.

@@ -2,6 +2,8 @@
 
 Shared headless-browser QA service exposing an MCP server over Streamable HTTP to agents (OpenCode, NanoClaw). LAN-only, bearer-token protected, stateless. No UI, no database.
 
+Suite context: member of [agent-infra](https://github.com/niels-emmer/agent-infra) (port 8788; the only TypeScript member — no shared Rust kit). Suite conventions: https://github.com/niels-emmer/agent-infra/blob/main/docs/CONVENTIONS.md
+
 ## Commands
 
 ```sh

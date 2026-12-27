@@ -2,6 +2,8 @@
 
 A shared headless-browser QA service for AI agents. It exposes an **MCP server over Streamable HTTP** (`POST /mcp`) so OpenCode sessions and NanoClaw agents can verify web pages and UI changes: screenshots, console errors, failed network requests, accessibility snapshots, JavaScript evaluation and small interaction flows.
 
+Part of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite (the sixth member — the only one not written in Rust, and predating the suite; it follows the same LAN-only, bearer-token, `/healthz` + `/openapi.json` + `/mcp` contract).
+
 Agents are the users. There is no UI and no login. The service is **LAN-only, bearer-token protected, and stateless** — every tool call takes a URL, runs in a fresh browser context, and returns compact structured JSON (plus PNG image content for screenshots).
 
 ## Tools (MCP)
@@ -136,6 +138,7 @@ docs/             ARCHITECTURE, DEVELOPMENT, DEPLOYMENT, decision-log, threat-mo
 
 ## Documentation
 
+- [INSTALL.md](INSTALL.md) — the "ask your agent to install it" prompt + manual steps
 - [API.md](API.md) — agent-facing API contract
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the pieces fit
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — local development
