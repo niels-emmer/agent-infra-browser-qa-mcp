@@ -4,7 +4,9 @@ Target host: `server` (`ssh server`, 192.0.2.10, user `deploy`, amd64).
 Compose directory: `/home/deploy/docker/browser-qa-mcp/`.
 Service URL: `http://192.0.2.10:8788` — LAN only, never behind nginx-proxy-manager, never internet-facing.
 
-The host has **no npm/GitHub registry access**, so the image is built on the Mac for `linux/amd64` and shipped as an archive. (This is the same pattern used by `profile-page` / `example-dot-com`.)
+Placeholders: `server` = host alias, `deploy` = deploy user, `192.0.2.10` = host LAN IP, `192.168.1.0/24` = your LAN CIDR.
+
+The host has **no npm/GitHub registry access**, so the image is built on the Mac for `linux/amd64` and shipped as an archive. (The same pattern is used by other single-container services in this portfolio.)
 
 ## What runs
 
@@ -22,7 +24,7 @@ The host has **no npm/GitHub registry access**, so the image is built on the Mac
 MCP_TOKEN=<64 hex chars from `openssl rand -hex 32`>
 PORT=8788
 PUBLIC_BASE_URL=http://192.0.2.10:8788
-ALLOWED_CIDRS=192.0.2.0/24
+ALLOWED_CIDRS=192.168.1.0/24
 MAX_CONCURRENCY=1
 ```
 

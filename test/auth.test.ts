@@ -35,12 +35,12 @@ test("loadToken reads MCP_TOKEN_FILE and prefers it over MCP_TOKEN", () => {
   assert.throws(() => loadToken({ MCP_TOKEN_FILE: join(dir, "missing") }), /could not be read/);
 });
 
-test("loadConfig applies defaults and rejects missing token", () => {
+test("loadConfig applies defaults (no private CIDRs) and rejects missing token", () => {
   assert.throws(() => loadConfig({}), /MCP_TOKEN/);
   const config = loadConfig({ MCP_TOKEN: TEST_TOKEN });
   assert.equal(config.port, 8788);
   assert.equal(config.maxConcurrency, 1);
-  assert.deepEqual(config.allowedCidrs, ["192.0.2.0/24"]);
+  assert.deepEqual(config.allowedCidrs, []);
   assert.throws(() => loadConfig({ MCP_TOKEN: TEST_TOKEN, MAX_CONCURRENCY: "9" }), /MAX_CONCURRENCY/);
 });
 

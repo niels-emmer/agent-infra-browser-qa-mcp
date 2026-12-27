@@ -28,11 +28,11 @@
 
 **Trade-off:** One extra in-process hop per request; WebSocket upgrade proxying is basic (plain `ws://` only). TLS is end-to-end (CONNECT tunnel) — the proxy sees SNI/host but not content.
 
-## D5 — URL policy: default allow LAN /24 + public, always-deny metadata (2026-12-26)
+## D5 — URL policy: public by default, allow-listed LAN, always-deny metadata (2026-12-26)
 
-**Decision:** Default allowed private CIDR is `192.0.2.0/24`; public internet is allowed via fallthrough. Always-denied (non-overridable): link-local incl. `169.254.169.254`, `fd00:ec2::254`, `0.0.0.0/8`, multicast, reserved, unspecified, NAT64, 6to4. Default-private-denied (overridable via `ALLOWED_CIDRS`/`ALLOWED_HOSTS`): loopback, RFC1918, CGNAT, IPv6 ULA, documentation ranges. `DENIED_CIDRS` wins over `ALLOWED_CIDRS`. All resolved IPs must pass.
+**Decision:** No private CIDR is allowed by default; private ranges are opened only via `ALLOWED_CIDRS` (e.g. your LAN CIDR). Public internet is allowed via fallthrough. Always-denied (non-overridable): link-local incl. `169.254.169.254`, `fd00:ec2::254`, `0.0.0.0/8`, multicast, reserved, unspecified, NAT64, 6to4. Default-private-denied (overridable via `ALLOWED_CIDRS`/`ALLOWED_HOSTS`): loopback, RFC1918, CGNAT, IPv6 ULA, documentation ranges. `DENIED_CIDRS` wins over `ALLOWED_CIDRS`. All resolved IPs must pass.
 
-**Why:** Agents need to test the home LAN services (`192.0.2.0/24`) and public sites; metadata/link-local must never be reachable even by misconfiguration. Configurable via `ALLOWED_CIDRS` / `DENIED_CIDRS` / `ALLOWED_HOSTS`.
+**Why:** Agents need to test LAN services (via `ALLOWED_CIDRS`) and public sites; metadata/link-local must never be reachable even by misconfiguration. Configurable via `ALLOWED_CIDRS` / `DENIED_CIDRS` / `ALLOWED_HOSTS`.
 
 ## D6 — `--no-sandbox`, accepted risk AR-1 (2026-12-26)
 
@@ -44,7 +44,7 @@
 
 **Decision:** Two-stage Dockerfile; runtime installs OS deps (`playwright install-deps chromium`) and only the headless shell (`playwright install --only-shell chromium`) into `/ms-playwright`.
 
-**Why:** The server root fs runs near 90% full; the existing `browserless/chrome` image is ~3–4 GB. The headless shell is ~100 MB download and avoids the full Chromium + channel builds. Built on the Mac for `linux/amd64` and shipped as `docker save | gzip` because the host has no registry access.
+**Why:** The server has limited disk space; the existing `browserless/chrome` image is ~3–4 GB. The headless shell is ~100 MB download and avoids the full Chromium + channel builds. Built on the Mac for `linux/amd64` and shipped as `docker save | gzip` because the host has no registry access.
 
 ## D8 — Read-only rootfs with `/tmp` tmpfs; `HOME=/tmp` (2026-12-26)
 
@@ -68,7 +68,7 @@
 
 **Decision:** `MAX_CONCURRENCY=1` (allowed 1–2), queue with timeout (`QUEUE_TIMEOUT_MS`, default 30 s), `mem_limit 1g`, `pids_limit 256`. Tests default to 1 as well.
 
-**Why:** The server is a small shared host (7 GB RAM, several GB already used by other containers). One Chromium context at a time keeps memory predictable; agents that fire parallel calls queue briefly instead of failing. Raise to 2 only if observed need.
+**Why:** The server is a small shared host with limited RAM already used by other containers. One Chromium context at a time keeps memory predictable; agents that fire parallel calls queue briefly instead of failing. Raise to 2 only if observed need.
 
 ## D12 — JSON responses for Streamable HTTP; no SSE, no sessions (2026-12-26)
 
@@ -108,3 +108,9 @@ Security + code review of the first build produced these changes:
 **Decision:** 401 responses carry only the JSON-RPC error body (`-32001 Unauthorized`); they do **not** include a `WWW-Authenticate: Bearer …` header.
 
 **Why:** The MCP auth spec treats a 401 with a Bearer challenge as "OAuth required" and clients start OAuth discovery (`.well-known/oauth-protected-resource`, dynamic registration) instead of sending the static `Authorization` header from their config. Observed live with NanoClaw's agent container (opencode-ai 1.4.17): `browser-qa-mcp` failed with "mcp server requires authentication" while another remote MCP server whose 401 has no challenge header connected fine with the same header config. Removing the challenge header made static bearer tokens work. Auth is still fail-closed; only the challenge hint is omitted. A regression test asserts the header is absent.
+
+## D16 — defaults and docs generalized for public consumption (2026-12-27)
+
+**Decision:** default `ALLOWED_CIDRS` is now empty — private ranges are denied unless configured; docs/site/history use RFC 5737 `192.0.2.10` / `192.0.2.0/24` only as examples.
+
+**Why:** the published docs and history carried a specific LAN address and internal identifiers; a neutral, deny-by-default URL policy is the right public default.

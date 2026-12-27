@@ -2,6 +2,8 @@
 
 Machine-readable spec: `GET /openapi.json` (bearer token required; includes `x-mcp-tools` with JSON Schemas for every tool).
 
+All example addresses use `192.0.2.10` (RFC 5737) — substitute your server's LAN IP.
+
 - **Base URL (LAN):** `http://192.0.2.10:8788`
 - **MCP endpoint:** `POST http://192.0.2.10:8788/mcp` (MCP Streamable HTTP, stateless, JSON-RPC 2.0, JSON responses)
 - **Auth:** `Authorization: Bearer $BROWSERQA_MCP_TOKEN` on every path except `GET /healthz`
@@ -203,7 +205,7 @@ HTTP/JSON-RPC errors: `401` (`-32001` Unauthorized) for a missing/wrong token on
 - Only `http://` and `https://`. No `file:`, `data:`, `javascript:`, `chrome:`, `about:`, `view-source:`, `ftp:`, `ws:`.
 - Credentials in the URL (`https://user:pass@host/`) are rejected.
 - Every resolved IP is checked. **Any** denied address rejects the whole URL.
-- Default allow: public internet + `192.0.2.0/24`.
+- Default allow: public internet only (no private ranges); list your LAN in `ALLOWED_CIDRS` (e.g. `192.168.1.0/24`).
 - Default deny (unless allow-listed): loopback, RFC1918, CGNAT, IPv6 ULA, documentation ranges. **Always** denied: link-local incl. `169.254.169.254`, `fd00:ec2::254`, unspecified, multicast, reserved, NAT64, 6to4, IPv4-compatible IPv6 (`::/96`), IPv4-translated IPv6.
 - `ALLOWED_HOSTS` opens private hosts but not loopback (loopback needs `ALLOWED_CIDRS`); `DENIED_CIDRS` wins over both.
 - Every browser request (including redirects) goes through the service's egress proxy, which re-validates the URL + DNS and pins the connection to the validated IP (DNS rebinding cannot bypass it).

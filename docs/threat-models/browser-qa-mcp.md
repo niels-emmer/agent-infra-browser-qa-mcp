@@ -8,11 +8,11 @@
 
 | Asset | Why it matters |
 | --- | --- |
-| Host network (LAN `192.0.2.0/24`, host loopback, cloud metadata) | SSRF target; the browser executes attacker-influenced content |
+| Host network (allowed LAN ranges, host loopback, cloud metadata) | SSRF target; the browser executes attacker-influenced content |
 | Bearer token (`MCP_TOKEN`) | Grants browser execution + LAN reachability |
-| Container / host integrity | Shared server runs ~64 containers |
+| Container / host integrity | Shared server runs other services |
 | Agent-supplied URL/JS data | Untrusted input from the agent (and from pages it visits) |
-| Availability of the server | 4–7 GB RAM, root fs ~88–93% full |
+| Availability of the server | Small shared server with limited RAM and disk |
 
 No user accounts, no PII, no database, no persistent browser state.
 
@@ -29,7 +29,7 @@ Agent (OpenCode / NanoClaw)  ──HTTP (LAN, Bearer)──▶  Express server (
                                                                                 egress proxy (127.0.0.1:ephemeral)
                                                                                           │  policy check + DNS + IP pin
                                                                                           ▼
-                                                                              public internet / 192.0.2.0/24
+                                                                              public internet / allowed LAN (ALLOWED_CIDRS)
 ```
 
 ## Trust boundaries
@@ -73,11 +73,11 @@ Agent (OpenCode / NanoClaw)  ──HTTP (LAN, Bearer)──▶  Express server (
 | **AR-2** | **`evaluate` runs arbitrary caller-supplied JavaScript in the page.** This is a feature. It runs only in the Chromium page world with no Node/filesystem access; output capped at 64 KB; cannot open URLs outside the proxy policy. | Core requirement (agents need to assert DOM state). Browser has no host access. | Service owner |
 | **AR-3** | **Bearer token over plain HTTP on the LAN** (no TLS). A LAN sniffer could capture the token. | Service is LAN-only by requirement, not routed via nginx-proxy-manager, not internet-facing. Token grants browser QA only (reads public/LAN pages, renders them) — no writes, no credentials. TLS would need a certificate + proxy host, which conflicts with "not exposed via nginx-proxy-manager". | Service owner |
 | **AR-4** | **One shared bearer token, no per-agent identity or per-caller rate limits.** Any holder can call every tool; logs cannot attribute calls to a specific agent. | v1 scope; single-operator LAN. Rotation is a two-file edit + restart. | Service owner |
-| **AR-5** | **Egress proxy allows any port on allowed destinations** (public internet + `192.0.2.0/24`). A caller can make the service connect to any port on a LAN host it is allowed to reach. | Agents already have direct LAN access; the allow-list is exactly the intended QA target range. Metadata/link-local/other private ranges are blocked. Restricting ports would break LAN services on non-standard ports (e.g. 3000, 3456, 8788). | Service owner |
+| **AR-5** | **Egress proxy allows any port on allowed destinations** (public internet + `ALLOWED_CIDRS`). A caller can make the service connect to any port on a LAN host it is allowed to reach. | Agents already have direct LAN access; the allow-list is exactly the intended QA target range. Metadata/link-local/other private ranges are blocked. Restricting ports would break LAN services on non-standard ports (e.g. 3000, 3456, 8788). | Service owner |
 | **AR-6** | **Unpatched Chromium / npm dependency CVEs.** | Image is rebuilt from pinned versions; Dependabot watches npm/actions/docker; the host has no registry access, so updates are shipped from the Mac. No automated CVE scanning in the deploy loop. | Service owner |
 | **AR-7** | **`GET /healthz` is unauthenticated** and discloses `version` and `uptime_s`. | Required by the container healthcheck and monitoring; no sensitive data. | Service owner |
 | **AR-8** | **Page-supplied content in tool output** (console text, URLs, ARIA snapshot, evaluate results) could contain prompt-injection text. | The service truncates/caps and labels it as data; instruction-vs-data separation is the calling agent's responsibility. | Calling agents |
-| **AR-9** | **Token is present in the container environment** (`env_file: .env`), so it is visible via `docker inspect` to users in the docker group on the single-operator server. | Avoids a host bind mount (explicitly disallowed) and keeps the value only in the host `.env` (600). `MCP_TOKEN_FILE` is supported as an alternative for hosts that prefer a secret file. | Service owner |
+| **AR-9** | **Token is present in the container environment** (`env_file: .env`), so it is visible via `docker inspect` to users in the docker group on the single-operator host. | Avoids a host bind mount (explicitly disallowed) and keeps the value only in the host `.env` (600). `MCP_TOKEN_FILE` is supported as an alternative for hosts that prefer a secret file. | Service owner |
 | **AR-10** | **The browser forwards page-originated request headers** (e.g. same-origin cookies set by the page itself, an `Authorization` header set by the page's own `fetch`) to the target origin. | Standard browser semantics; the service never adds its own token/cookies/headers to browser traffic, and each call starts from an empty context. | Service owner |
 | **AR-11** | **A client disconnect does not cancel an in-flight tool call**; the browser work runs to completion (bounded by the call timeout) and holds the concurrency slot. | Bounded by `MAX_TIMEOUT_MS` and the context watchdog; acceptable at concurrency 1–2. | Service owner |
 

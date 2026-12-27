@@ -31,7 +31,7 @@ agent (MCP client)
 └────────────────────────────────────────────────────────────────────────────────────────┘
                               │
                               ▼
-            public internet + allowed LAN (192.0.2.0/24)
+            public internet + allowed LAN (ALLOWED_CIDRS; none by default)
 ```
 
 ### Request flow
@@ -82,5 +82,5 @@ Screenshots return both an MCP image content block and JSON metadata (dimensions
 - Base `node:22-bookworm-slim`; runtime installs Chromium headless shell + OS deps at `/ms-playwright`.
 - Non-root uid/gid 10001, `read_only: true`, `/tmp` tmpfs (`HOME=/tmp` so Chromium's profile/cache go there), `cap_drop: ALL`, `no-new-privileges`.
 - `--no-sandbox` is required (the Chromium sandbox is unusable under these constraints); accepted risk AR-1 in the threat model.
-- Own bridge network `browser-qa-net` (compose `name: browser-qa-net`); the host port is published only on `192.0.2.10` (`${PORT:-8788}` → container `8788`). Not on `proxy-net`, not behind nginx-proxy-manager. `init: true` reaps any orphaned Chromium children.
+- Own bridge network `browser-qa-net` (compose `name: browser-qa-net`); the host port is published only on the host's LAN IP (`192.0.2.10` in the example) (`${PORT:-8788}` → container `8788`). Not on `proxy-net`, not behind nginx-proxy-manager. `init: true` reaps any orphaned Chromium children.
 - Healthcheck: `GET /healthz` never launches the browser, so the container reports healthy before the first tool call.

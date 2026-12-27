@@ -2,7 +2,7 @@
 
 ## Ask your agent
 
-Copy this prompt:
+Copy this prompt (replace `192.0.2.10` with your server's LAN address):
 
 ```
 Install the browser-qa-mcp MCP server for me.
@@ -48,6 +48,6 @@ with initialize + tools/list and call inspect_page on a page. Tell me what it ca
 
 - Only `GET /healthz` is unauthenticated.
 - Tool list: `inspect_page`, `screenshot`, `evaluate`, `a11y`, `run_flow`. Console errors and failed requests come back from `inspect_page` (pass `include_requests: true` for the request list).
-- Every call takes a URL and runs in a fresh, stateless browser context. Private ranges are denied by default except the home LAN `192.0.2.0/24`; loopback needs an explicit `ALLOWED_CIDRS`.
+- Every call takes a URL and runs in a fresh, stateless browser context. Private ranges are denied by default; allow your LAN with `ALLOWED_CIDRS` (e.g. `192.168.1.0/24`); loopback needs an explicit `ALLOWED_CIDRS`.
 - Raw `curl` calls to `/mcp` need `Accept: application/json, text/event-stream`.
 - NanoClaw (workstation) reaches this service through a local stdio bridge (`browserqa-mcp-stdio.mjs`) because the container's opencode keys remote-MCP bearer headers per host.

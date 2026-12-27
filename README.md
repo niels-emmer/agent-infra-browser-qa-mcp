@@ -1,6 +1,6 @@
 # browser-qa-mcp
 
-A shared headless-browser QA service for AI agents. It exposes an **MCP server over Streamable HTTP** (`POST /mcp`) so OpenCode sessions and NanoClaw agents can verify web pages and UI changes: screenshots, console errors, failed network requests, accessibility snapshots, JavaScript evaluation and small interaction flows.
+A shared headless-browser QA service for AI agents. Examples use `192.0.2.10` as a placeholder for your server's LAN address. It exposes an **MCP server over Streamable HTTP** (`POST /mcp`) so OpenCode sessions and NanoClaw agents can verify web pages and UI changes: screenshots, console errors, failed network requests, accessibility snapshots, JavaScript evaluation and small interaction flows.
 
 Part of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite (the sixth member — the only one not written in Rust, and predating the suite; it follows the same LAN-only, bearer-token, `/healthz` + `/openapi.json` + `/mcp` contract).
 
@@ -65,7 +65,7 @@ All configuration is environment variables (see [.env.example](.env.example)):
 | `MCP_TOKEN` / `MCP_TOKEN_FILE` | — (required) | Bearer token. `MCP_TOKEN_FILE` wins when both are set. Fail-closed. |
 | `PORT` | `8788` | Container listens on this port; host port comes from compose `${PORT:-8788}`. |
 | `BIND_HOST` | `0.0.0.0` | Keep `0.0.0.0` inside the container; LAN-only binding is enforced by compose `ports:`. |
-| `ALLOWED_CIDRS` | `192.0.2.0/24` | Private ranges allowed in addition to the public internet. |
+| `ALLOWED_CIDRS` | — (empty) | Private ranges allowed in addition to the public internet (e.g. `192.168.1.0/24`). Denied by default. |
 | `DENIED_CIDRS` | — | Extra denied ranges (wins over `ALLOWED_CIDRS`). |
 | `ALLOWED_HOSTS` | — | Hostnames allowed despite private IPs (exact or `*.example.com`). Loopback still requires an explicit `ALLOWED_CIDRS` entry. |
 | `MAX_CONCURRENCY` | `1` | Browser contexts at once (1–2). Extra calls queue up to `QUEUE_TIMEOUT_MS`. |
@@ -90,7 +90,7 @@ Policy precedence: always-denied → `DENIED_CIDRS` → `ALLOWED_HOSTS` → `ALL
 
 - **Always denied** (config cannot override): `169.254.0.0/16` (incl. `169.254.169.254` metadata), `0.0.0.0/8`, `224.0.0.0/4`, `240.0.0.0/4`, `fe80::/10`, `fd00:ec2::254/128`, `ff00::/8`, `::/96` (IPv4-compatible IPv6), `::ffff:0:0:0/96` (IPv4-translated), NAT64 `64:ff9b::/96`, 6to4 `2002::/16`, `100::/64`.
 - **Denied by default unless allow-listed**: loopback, RFC1918, CGNAT, IPv6 ULA, TEST-NET/documentation ranges.
-- **Allowed by default**: public internet + `ALLOWED_CIDRS` (default `192.0.2.0/24`).
+- **Allowed by default**: public internet; private ranges only when listed in `ALLOWED_CIDRS` (e.g. `192.168.1.0/24`).
 - IPv4-mapped IPv6 (`::ffff:127.0.0.1`) is normalised to IPv4 before checking; IPv4-compatible (`::127.0.0.1`) and IPv4-translated forms are always denied. If a hostname resolves to multiple addresses and **any** is denied, the URL is rejected.
 - `ALLOWED_HOSTS` opens private hosts (e.g. an internal name resolving to `10.x`) but never loopback or always-denied ranges; `DENIED_CIDRS` wins over both `ALLOWED_HOSTS` and `ALLOWED_CIDRS`.
 
@@ -103,7 +103,7 @@ cp .env.example .env    # set MCP_TOKEN
 docker compose up -d --build
 ```
 
-The compose file binds only `192.0.2.10:${PORT:-8788}:8788` (never `0.0.0.0`), uses its own bridge network (`browser-qa-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
+The compose file binds only the host's LAN IP (`192.0.2.10:${PORT:-8788}:8788` in the example; never `0.0.0.0`), uses its own bridge network (`browser-qa-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
 
 The server deploy flow (pre-built `linux/amd64` image shipped via `docker save | gzip` + `rsync` + `docker load`, because the host has no npm/GitHub access) is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

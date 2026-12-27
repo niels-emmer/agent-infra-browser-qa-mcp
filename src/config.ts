@@ -89,7 +89,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     token: loadToken(env),
     port: parseIntVar(env, "PORT", 8788, 1, 65535),
     bindHost: env.BIND_HOST?.trim() || "0.0.0.0",
-    allowedCidrs: parseList(env.ALLOWED_CIDRS ?? "192.0.2.0/24"),
+    allowedCidrs: parseList(env.ALLOWED_CIDRS),
     deniedCidrs: parseList(env.DENIED_CIDRS),
     allowedHosts: parseList(env.ALLOWED_HOSTS),
     maxConcurrency: parseIntVar(env, "MAX_CONCURRENCY", 1, 1, 2),

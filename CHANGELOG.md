@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+- Default `ALLOWED_CIDRS` is now empty (private ranges are denied unless configured); example addresses
+  in docs use RFC 5737 `192.0.2.10`. Docs generalized for public consumption.
 - Added `INSTALL.md` ("ask your agent to install it" prompt) and a suite note in `README.md`/`AGENTS.md`;
   browser-qa-mcp is the sixth member of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite.
 

@@ -9,7 +9,7 @@ Please report security issues privately via GitHub's "Report a vulnerability" (S
 ## Security model (summary)
 
 - `GET /healthz` is the only unauthenticated path; everything else requires `Authorization: Bearer <token>` (fail-closed at startup).
-- URL policy: `http:`/`https:` only, no credentials, every resolved IP checked; link-local/metadata always denied; loopback/RFC1918/etc. denied unless allow-listed (`ALLOWED_CIDRS`, default `192.0.2.0/24`).
+- URL policy: `http:`/`https:` only, no credentials, every resolved IP checked; link-local/metadata always denied; loopback/RFC1918/etc. denied unless allow-listed (`ALLOWED_CIDRS`; empty by default — private ranges are denied unless listed).
 - Every browser request (including redirects) passes through an in-process egress proxy that re-validates the URL + DNS and pins the connection to the validated IP.
 - Container hardening: non-root, `read_only` rootfs, `cap_drop: ALL`, `no-new-privileges`, own bridge network, LAN-IP-only port publish, memory/pid caps.
 - `--no-sandbox` is an accepted risk (AR-1) — see `docs/threat-models/browser-qa-mcp.md`.
