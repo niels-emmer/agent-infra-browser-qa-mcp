@@ -22,6 +22,7 @@ The host has **no npm/GitHub registry access**, so the image is built on the Mac
 
 ```
 MCP_TOKEN=<64 hex chars from `openssl rand -hex 32`>
+LAN_IP=192.0.2.10
 PORT=8788
 PUBLIC_BASE_URL=http://192.0.2.10:8788
 ALLOWED_CIDRS=192.168.1.0/24

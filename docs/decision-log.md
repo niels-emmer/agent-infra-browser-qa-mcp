@@ -109,7 +109,7 @@ Security + code review of the first build produced these changes:
 
 **Why:** The MCP auth spec treats a 401 with a Bearer challenge as "OAuth required" and clients start OAuth discovery (`.well-known/oauth-protected-resource`, dynamic registration) instead of sending the static `Authorization` header from their config. Observed live with NanoClaw's agent container (opencode-ai 1.4.17): `browser-qa-mcp` failed with "mcp server requires authentication" while another remote MCP server whose 401 has no challenge header connected fine with the same header config. Removing the challenge header made static bearer tokens work. Auth is still fail-closed; only the challenge hint is omitted. A regression test asserts the header is absent.
 
-## D16 — defaults and docs generalized for public consumption (2026-12-27)
+## D17 — defaults and docs generalized for public consumption (2026-12-27)
 
 **Decision:** default `ALLOWED_CIDRS` is now empty — private ranges are denied unless configured; docs/site/history use RFC 5737 `192.0.2.10` / `192.0.2.0/24` only as examples.
 

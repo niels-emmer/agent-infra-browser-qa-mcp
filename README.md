@@ -63,6 +63,7 @@ All configuration is environment variables (see [.env.example](.env.example)):
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `MCP_TOKEN` / `MCP_TOKEN_FILE` | — (required) | Bearer token. `MCP_TOKEN_FILE` wins when both are set. Fail-closed. |
+| `LAN_IP` | `192.0.2.10` | Host LAN address the compose port binding publishes on; override in `.env`. |
 | `PORT` | `8788` | Container listens on this port; host port comes from compose `${PORT:-8788}`. |
 | `BIND_HOST` | `0.0.0.0` | Keep `0.0.0.0` inside the container; LAN-only binding is enforced by compose `ports:`. |
 | `ALLOWED_CIDRS` | — (empty) | Private ranges allowed in addition to the public internet (e.g. `192.168.1.0/24`). Denied by default. |
@@ -103,7 +104,7 @@ cp .env.example .env    # set MCP_TOKEN
 docker compose up -d --build
 ```
 
-The compose file binds only the host's LAN IP (`192.0.2.10:${PORT:-8788}:8788` in the example; never `0.0.0.0`), uses its own bridge network (`browser-qa-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
+The compose file binds only `${LAN_IP}` from `.env` (example `192.0.2.10:${PORT:-8788}:8788`; never `0.0.0.0`), uses its own bridge network (`browser-qa-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
 
 The server deploy flow (pre-built `linux/amd64` image shipped via `docker save | gzip` + `rsync` + `docker load`, because the host has no npm/GitHub access) is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 

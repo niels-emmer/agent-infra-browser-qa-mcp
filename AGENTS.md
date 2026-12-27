@@ -38,7 +38,7 @@ Run the server locally: `cp .env.example .env`, set `MCP_TOKEN`, `set -a; . ./.e
 - `MAX_REDIRECTS` counts HTTP 3xx hops only (via `page.route` + `redirectedFrom()`); meta-refresh / JS navigation loops are bounded by the call timeout instead. Click/evaluate navigations are not pre-checked — the proxy is the enforcement point for those.
 - `--no-sandbox` is deliberate: the Chromium sandbox cannot work under `cap_drop ALL` + `no-new-privileges` + non-root. Accepted risk **AR-1** in `docs/threat-models/browser-qa-mcp.md` — do not remove container isolation controls.
 - The URL policy is enforced twice (tool pre-check + proxy per request). Do not add a code path that navigates without the context proxy or before `precheck()`.
-- Tests run against `test/fixture-server.ts` on `127.0.0.1`; test config sets `ALLOWED_CIDRS=127.0.0.0/8,192.0.2.0/24`. Default production config allows only `192.0.2.0/24` + public internet.
+- Tests run against `test/fixture-server.ts` on `127.0.0.1`; test config sets `ALLOWED_CIDRS=127.0.0.0/8,192.0.2.0/24`. Default production config allows public internet only (no private CIDRs).
 - `GET /healthz` is the only unauthenticated path. `/openapi.json` requires the bearer token too.
 - Never log tokens, Authorization headers or query strings. Request logs log method/path/status/duration only.
 - No persistent state: no SQLite, no volumes. Anything added that stores data needs a threat-model update and backup story.
