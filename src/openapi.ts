@@ -49,6 +49,12 @@ export function buildOpenApiDocument(publicBaseUrl: string): Record<string, unkn
           responses: { "200": { description: "OpenAPI 3.1 document" }, "401": { description: "Missing or invalid token" } },
         },
       },
+      "/": {
+        get: {
+          summary: "Service info JSON (bearer token required)",
+          responses: { "200": { description: "Service info" }, "401": { description: "Missing or invalid token" } },
+        },
+      },
       "/mcp": {
         post: {
           summary: "MCP Streamable HTTP endpoint (stateless, JSON-RPC 2.0)",

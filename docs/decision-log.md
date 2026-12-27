@@ -52,7 +52,7 @@
 
 **Why:** Hardening requirement; Chromium needs a writable profile/cache/tmp directory, `/tmp` is the only writable path and holds no state across restarts.
 
-## D9 — LAN bind via compose, fixed container port 8788 (2026-12-26)
+## D9 — LAN bind via compose, fixed container port 8788 (2026-12-26) — *superseded by D18: port 8794, container `agent-infra-browser-qa-mcp`*
 
 **Decision:** `ports: ["192.0.2.10:${PORT:-8788}:8788"]`, `environment: PORT: "8788"` (overrides `.env` so the container port cannot drift), own bridge `browser-qa-net` (not `proxy-net`), no nginx-proxy-manager.
 
@@ -100,7 +100,7 @@ Security + code review of the first build produced these changes:
 - **One overall timeout budget per call** — post-navigation waits and screenshots use the remaining budget rather than a second full timeout.
 - **Evaluate result caps count UTF-8 bytes** (not UTF-16 code units); `run_flow` evaluate steps share the same serialisation check and now report a `code` on the failing step and summary.
 - **Tool-call error logs strip URLs** (query strings never reach the logs). Browser manager closes a browser that finished launching after `close()`.
-- **Compose**: `init: true` (reap Chromium children) and explicit `name: browser-qa-net` for the bridge network.
+- **Compose**: `init: true` (reap Chromium children) and an explicit network name for the bridge network (now `agent-infra-browser-qa-mcp-net`, see D18).
 - **Tests**: +11 (62 total) covering loopback-through-proxy blocking, blocked subresources, console cap, evaluate caps, redirect guard firing before Chromium's own limit, proxy isolation (GET/CONNECT/response cap), auth-before-body-parse, object viewport, schema rejection of 13 steps, `ALLOWED_HOSTS`/loopback and IPv6 edge cases.
 
 ## D16 — No `WWW-Authenticate` challenge on 401 (2026-12-26)
@@ -114,3 +114,17 @@ Security + code review of the first build produced these changes:
 **Decision:** default `ALLOWED_CIDRS` is now empty — private ranges are denied unless configured; docs/site/history use RFC 5737 `192.0.2.10` / `192.0.2.0/24` only as examples.
 
 **Why:** the published docs and history carried a specific LAN address and internal identifiers; a neutral, deny-by-default URL policy is the right public default.
+
+## D18 — full suite integration: names, variables, port 8794, onboarding/offboarding (2026-12-27)
+
+**Decision:** browser-qa-mcp is integrated like the five Rust services wherever technically feasible:
+- Repo `niels-emmer/agent-infra-browser-qa-mcp` (GitHub redirects the old URL); local folder `~/repositories/agent-infra-browser-qa-mcp`.
+- Container `agent-infra-browser-qa-mcp`, image `agent-infra-browser-qa-mcp:latest`, network `agent-infra-browser-qa-mcp-net`, deploy dir `/home/deploy/docker/agent-infra-browser-qa-mcp`; compose shape aligned (no `build:` stanza, `BIND_HOST: 0.0.0.0`, `${LAN_IP:?set LAN_IP in .env}:${PORT:-8794}:8794`); Playwright-specific limits stay (`init: true`, mem 1g, pids 256, tmpfs /tmp 256m, node fetch healthcheck).
+- Port 8788 → **8794** so the suite occupies one contiguous block (8789–8793 + 8794).
+- Client token env `BROWSER_QA_MCP_TOKEN` in `~/.config/opencode/agent-infra.env` (same file as the other services; `browserqa.env` retired); opencode key stays `browser-qa-mcp`.
+- HTTP/MCP contract gaps closed: `GET /` service info JSON, `help` tool (6 tools), non-empty `initialize.instructions`, 401 body `{"error":"unauthorized","message":"a valid Authorization: Bearer token is required"}` (still no `WWW-Authenticate`).
+- Onboarding/offboarding: `INSTALL.md` prompt now matches the suite (repo URLs, `$BROWSER_QA_MCP_TOKEN` in agent-infra.env, verify with `help`), plus an **Offboarding** section; suite CONVENTIONS gains the same offboarding checklist.
+- Keyward fronts it as backend `browser-qa-mcp` (`/run/secrets/browser-qa-mcp_token`); NanoClaw uses the generic stdio bridge `agent-infra-mcp-stdio.mjs` with `AGENT_INFRA_MCP_*` env and `browser-qa-mcp.token`; atlas gets a manual MCP entry with the repo URL.
+- Version stays 0.1.0; first tag `v0.1.0` + GitHub release.
+
+**Unchanged:** project/MCP/opencode name `browser-qa-mcp`; TypeScript/Node + Playwright stack (no Rust kit); stateless design; URL/SSRF policy.

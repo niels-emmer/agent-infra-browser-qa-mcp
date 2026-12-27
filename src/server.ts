@@ -7,7 +7,7 @@ import type { AppConfig } from "./config.js";
 import { logger } from "./logger.js";
 import { buildMcpServer } from "./mcp.js";
 import { buildOpenApiDocument } from "./openapi.js";
-import { VERSION } from "./version.js";
+import { SERVER_NAME, VERSION } from "./version.js";
 
 function digest(value: string): Buffer {
   return createHash("sha256").update(value, "utf8").digest();
@@ -98,7 +98,8 @@ export function createApp(deps: AppDeps): express.Express {
         path: req.path,
         ...authFailureDiagnostics(req.header("authorization"), config.token),
       });
-      jsonRpcError(res, 401, -32001, "Unauthorized: a valid Authorization: Bearer token is required.");
+      // Suite-convention 401 body (same shape as the Rust services).
+      res.status(401).json({ error: "unauthorized", message: "a valid Authorization: Bearer token is required" });
       return;
     }
     next();
@@ -112,6 +113,18 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/openapi.json", (_req, res) => {
     res.status(200).json(buildOpenApiDocument(publicBaseUrl));
+  });
+
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      service: SERVER_NAME,
+      version: VERSION,
+      description: "Shared headless-browser QA service for agents",
+      docs: "https://github.com/niels-emmer/agent-infra-browser-qa-mcp/blob/main/API.md",
+      mcp: "/mcp",
+      openapi: "/openapi.json",
+      health: "/healthz",
+    });
   });
 
   app.post("/mcp", async (req, res) => {

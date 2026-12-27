@@ -37,28 +37,48 @@ test("initialize returns server info over Streamable HTTP as JSON", async () => 
   const body = init.body as {
     jsonrpc: string;
     id: number;
-    result: { serverInfo: { name: string; version: string }; protocolVersion: string; capabilities: { tools?: unknown } };
+    result: {
+      serverInfo: { name: string; version: string };
+      protocolVersion: string;
+      capabilities: { tools?: unknown };
+      instructions?: string;
+    };
   };
   assert.equal(body.jsonrpc, "2.0");
   assert.equal(body.id, 1);
   assert.equal(body.result.serverInfo.name, "browser-qa-mcp");
   assert.equal(body.result.serverInfo.version, "0.1.0");
   assert.ok(body.result.capabilities.tools);
+  // Suite convention: initialize carries non-empty instructions.
+  assert.ok((body.result.instructions ?? "").length > 20);
 });
 
-test("tools/list returns the agreed five tools with schemas", async () => {
+test("tools/list returns the agreed six tools with schemas", async () => {
   const response = await mcpPost(server.baseUrl, TEST_TOKEN, { jsonrpc: "2.0", id: 7, method: "tools/list" });
   assert.equal(response.status, 200);
   const body = response.body as {
     result: { tools: Array<{ name: string; description: string; inputSchema: { type: string; properties: Record<string, unknown> } }> };
   };
   const names = body.result.tools.map((tool) => tool.name).sort();
-  assert.deepEqual(names, ["a11y", "evaluate", "inspect_page", "run_flow", "screenshot"]);
+  assert.deepEqual(names, ["a11y", "evaluate", "help", "inspect_page", "run_flow", "screenshot"]);
   for (const tool of body.result.tools) {
     assert.ok(tool.description.length > 20, `${tool.name} needs an agent-facing description`);
     assert.equal(tool.inputSchema.type, "object");
-    assert.ok(tool.inputSchema.properties.url || tool.inputSchema.properties.steps, `${tool.name} input schema looks empty`);
+    if (tool.name === "help") {
+      assert.deepEqual(tool.inputSchema.properties, {});
+    } else {
+      assert.ok(tool.inputSchema.properties.url || tool.inputSchema.properties.steps, `${tool.name} input schema looks empty`);
+    }
   }
+});
+
+test("tools/call help returns the usage guide as structuredContent", async () => {
+  const { result } = await callTool(server.baseUrl, TEST_TOKEN, "help", {});
+  assert.notEqual(result.isError, true);
+  const data = parseToolJson(result);
+  assert.equal(typeof data.help, "string");
+  assert.match(String(data.help), /browser-qa-mcp/);
+  assert.match(String(data.help), /inspect_page/);
 });
 
 test("tools/call inspect_page works end to end through MCP", async () => {

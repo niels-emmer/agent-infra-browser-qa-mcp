@@ -87,7 +87,7 @@ export function loadToken(env: Record<string, string | undefined>): string {
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
   return {
     token: loadToken(env),
-    port: parseIntVar(env, "PORT", 8788, 1, 65535),
+    port: parseIntVar(env, "PORT", 8794, 1, 65535),
     bindHost: env.BIND_HOST?.trim() || "0.0.0.0",
     allowedCidrs: parseList(env.ALLOWED_CIDRS),
     deniedCidrs: parseList(env.DENIED_CIDRS),

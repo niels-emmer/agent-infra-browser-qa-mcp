@@ -38,7 +38,7 @@ test("loadToken reads MCP_TOKEN_FILE and prefers it over MCP_TOKEN", () => {
 test("loadConfig applies defaults (no private CIDRs) and rejects missing token", () => {
   assert.throws(() => loadConfig({}), /MCP_TOKEN/);
   const config = loadConfig({ MCP_TOKEN: TEST_TOKEN });
-  assert.equal(config.port, 8788);
+  assert.equal(config.port, 8794);
   assert.equal(config.maxConcurrency, 1);
   assert.deepEqual(config.allowedCidrs, []);
   assert.throws(() => loadConfig({ MCP_TOKEN: TEST_TOKEN, MAX_CONCURRENCY: "9" }), /MAX_CONCURRENCY/);
@@ -64,9 +64,32 @@ test("/mcp rejects missing, wrong and non-bearer credentials with 401", async ()
     assert.equal(response.status, 401, `header ${JSON.stringify(header)} should be rejected`);
     // No WWW-Authenticate challenge: it would push MCP clients into OAuth discovery.
     assert.equal(response.headers.get("www-authenticate"), null);
-    const body = (await response.json()) as { error: { code: number } };
-    assert.equal(body.error.code, -32001);
+    // Suite-convention 401 body: {"error":"unauthorized","message":"..."}.
+    const body = (await response.json()) as { error: string; message: string };
+    assert.equal(body.error, "unauthorized");
+    assert.equal(body.message, "a valid Authorization: Bearer token is required");
   }
+});
+
+test("GET / with the token returns service info in the suite shape", async () => {
+  const response = await fetch(`${server.baseUrl}/`, { headers: { authorization: `Bearer ${TEST_TOKEN}` } });
+  assert.equal(response.status, 200);
+  const body = (await response.json()) as {
+    service: string;
+    version: string;
+    description: string;
+    docs: string;
+    mcp: string;
+    openapi: string;
+    health: string;
+  };
+  assert.equal(body.service, "browser-qa-mcp");
+  assert.equal(body.version, "0.1.0");
+  assert.equal(body.mcp, "/mcp");
+  assert.equal(body.openapi, "/openapi.json");
+  assert.equal(body.health, "/healthz");
+  assert.ok(body.description.length > 10);
+  assert.match(body.docs, /agent-infra-browser-qa-mcp\/blob\/main\/API\.md$/);
 });
 
 test("every non-healthz path requires auth", async () => {
@@ -90,7 +113,7 @@ test("GET /openapi.json with the token returns a valid document with the MCP too
   assert.ok(doc.paths["/mcp"]);
   assert.ok(doc.paths["/healthz"]);
   const names = doc["x-mcp-tools"].map((tool) => tool.name).sort();
-  assert.deepEqual(names, ["a11y", "evaluate", "inspect_page", "run_flow", "screenshot"]);
+  assert.deepEqual(names, ["a11y", "evaluate", "help", "inspect_page", "run_flow", "screenshot"]);
   for (const tool of doc["x-mcp-tools"]) {
     assert.equal(tool.inputSchema.type, "object", `${tool.name} input schema should be an object schema`);
   }

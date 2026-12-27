@@ -2,7 +2,7 @@
 
 A shared headless-browser QA service for AI agents. Examples use `192.0.2.10` as a placeholder for your server's LAN address. It exposes an **MCP server over Streamable HTTP** (`POST /mcp`) so OpenCode sessions and NanoClaw agents can verify web pages and UI changes: screenshots, console errors, failed network requests, accessibility snapshots, JavaScript evaluation and small interaction flows.
 
-Part of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite (the sixth member — the only one not written in Rust, and predating the suite; it follows the same LAN-only, bearer-token, `/healthz` + `/openapi.json` + `/mcp` contract).
+Part of the [agent-infra](https://github.com/niels-emmer/agent-infra) suite (port 8794; the suite's TypeScript member — Node 22 + Playwright, no Rust kit). It follows the same LAN-only, bearer-token, `/healthz` + `/openapi.json` + `/mcp` contract, the same `INSTALL.md` prompt/offboarding, and the same `agent-infra-browser-qa-mcp` container naming as the five Rust services.
 
 Agents are the users. There is no UI and no login. The service is **LAN-only, bearer-token protected, and stateless** — every tool call takes a URL, runs in a fresh browser context, and returns compact structured JSON (plus PNG image content for screenshots).
 
@@ -10,6 +10,7 @@ Agents are the users. There is no UI and no login. The service is **LAN-only, be
 
 | Tool | What it does |
 | --- | --- |
+| `help` | Onboarding and usage guide (start here). |
 | `inspect_page` | Load a URL and report `{status, title, final_url, console:{errors,warnings}, page_errors, failed_requests, timing_ms}`. `include_requests` adds the request list with statuses. One call answers "does this page load cleanly?" |
 | `screenshot` | PNG screenshot as MCP image content + metadata (width, height, bytes). Default 1440×900; supports `full_page`, `selector`, `color_scheme`. |
 | `evaluate` | Run a JavaScript expression in the loaded page; returns a JSON-serialisable result (e.g. `document.querySelector('#services').dataset.ssr === undefined`). |
@@ -25,6 +26,7 @@ Agents are the users. There is no UI and no login. The service is **LAN-only, be
 | `GET /healthz` | none (the only unauthenticated path) | Liveness probe: `{status:"ok", version, uptime_s}` |
 | `POST /mcp` | `Authorization: Bearer <token>` | MCP Streamable HTTP (JSON-RPC 2.0), stateless |
 | `GET /openapi.json` | Bearer | OpenAPI 3.1 document + `x-mcp-tools` schemas |
+| `GET /` | Bearer | Service info JSON: `{service, version, description, docs, mcp, openapi, health}` |
 | `GET`/`DELETE /mcp` | Bearer | `405` — no server-side sessions |
 
 The full agent-facing contract (tool schemas, result shapes, curl + MCP client examples) is in [API.md](API.md). Raw `curl` calls to `/mcp` need `Accept: application/json, text/event-stream` (required by the MCP Streamable HTTP transport).
@@ -44,8 +46,8 @@ npm ci
 npx playwright install --only-shell chromium
 cp .env.example .env            # set MCP_TOKEN=$(openssl rand -hex 32)
 set -a; . ./.env; set +a
-npm run dev                     # listens on :8788
-curl -fsS http://127.0.0.1:8788/healthz
+npm run dev                     # listens on :8794
+curl -fsS http://127.0.0.1:8794/healthz
 ```
 
 Required: `MCP_TOKEN` (or `MCP_TOKEN_FILE`) of at least 16 characters — the service **refuses to start** without it.
@@ -64,7 +66,7 @@ All configuration is environment variables (see [.env.example](.env.example)):
 | --- | --- | --- |
 | `MCP_TOKEN` / `MCP_TOKEN_FILE` | — (required) | Bearer token. `MCP_TOKEN_FILE` wins when both are set. Fail-closed. |
 | `LAN_IP` | `192.0.2.10` | Host LAN address the compose port binding publishes on; override in `.env`. |
-| `PORT` | `8788` | Container listens on this port; host port comes from compose `${PORT:-8788}`. |
+| `PORT` | `8794` | Container listens on this port; host port comes from compose `${PORT:-8794}`. |
 | `BIND_HOST` | `0.0.0.0` | Keep `0.0.0.0` inside the container; LAN-only binding is enforced by compose `ports:`. |
 | `ALLOWED_CIDRS` | — (empty) | Private ranges allowed in addition to the public internet (e.g. `192.168.1.0/24`). Denied by default. |
 | `DENIED_CIDRS` | — | Extra denied ranges (wins over `ALLOWED_CIDRS`). |
@@ -101,10 +103,11 @@ The service adds no credentials, cookies or caller-supplied request headers in v
 
 ```sh
 cp .env.example .env    # set MCP_TOKEN
-docker compose up -d --build
+docker build -t agent-infra-browser-qa-mcp:latest .
+docker compose up -d
 ```
 
-The compose file binds only `${LAN_IP}` from `.env` (example `192.0.2.10:${PORT:-8788}:8788`; never `0.0.0.0`), uses its own bridge network (`browser-qa-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
+The compose file defines container `agent-infra-browser-qa-mcp` (image `agent-infra-browser-qa-mcp:latest`), binds only `${LAN_IP}` from `.env` (example `192.0.2.10:${PORT:-8794}:8794`; never `0.0.0.0`), uses its own bridge network (`agent-infra-browser-qa-mcp-net`), and runs the container hardened: non-root (uid 10001), `read_only` rootfs with a `tmpfs` at `/tmp`, `cap_drop: ALL`, `no-new-privileges`, memory/pid/CPU limits, healthcheck and `restart: unless-stopped`.
 
 The server deploy flow (pre-built `linux/amd64` image shipped via `docker save | gzip` + `rsync` + `docker load`, because the host has no npm/GitHub access) is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -113,7 +116,7 @@ The server deploy flow (pre-built `linux/amd64` image shipped via `docker save |
 ```sh
 npm run lint        # ESLint
 npm run typecheck   # tsc --noEmit (src + tests)
-npm test            # 62 tests: unit (URL policy, auth, limits, proxy) + real Chromium against local fixtures + MCP handshake
+npm test            # 64 tests: unit (URL policy, auth incl. suite 401 body + GET /, limits, proxy) + real Chromium against local fixtures + MCP handshake (help tool, instructions)
 ```
 
 The tests prove, against a local fixture server: `inspect_page` returns status/title and detects a console error + failed requests; `screenshot` returns a real PNG (magic bytes + dimensions); `evaluate` returns expected JSON; `a11y` returns a non-empty snapshot; `run_flow` completes a click sequence and returns screenshots; the URL guard rejects `file:///etc/passwd`, `http://169.254.169.254/`, and redirects to metadata; loopback requests from a page go through the proxy and are blocked with 403 (proxy bypass disabled); the proxy itself refuses disallowed GET/CONNECT targets and caps response size; console/result caps, redirect cap, schema validation and auth-before-body-parse hold.
@@ -124,8 +127,8 @@ The tests prove, against a local fixture server: `inspect_page` returns status/t
 src/
   index.ts        entry point, signal handling
   config.ts       env parsing (fail-closed token), limits
-  server.ts       Express app: auth gate, /healthz, /openapi.json, /mcp, JSON logs
-  mcp.ts          McpServer wiring, tool schemas/descriptions, tool docs
+  server.ts       Express app: auth gate, /healthz, /openapi.json, /, /mcp, JSON logs
+  mcp.ts          McpServer wiring (instructions), tool schemas/descriptions (6 tools incl. help), tool docs
   capture.ts      inspect_page, screenshot, evaluate, a11y, run_flow
   browser.ts      Chromium lifecycle, stateless contexts
   proxy.ts        egress proxy: URL policy on every request, IP pinning

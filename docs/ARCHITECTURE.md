@@ -10,13 +10,13 @@ agent (MCP client)
    ▼
 ┌─────────────────────────────── browser-qa-mcp process ────────────────────────────────┐
 │ server.ts (Express)                                                                    │
-│   request log ─ hardening headers ─ bearer gate ─ /healthz ─ /openapi.json ─ /mcp      │
+│  request log ─ hardening headers ─ bearer gate ─ /healthz ─ /openapi.json ─ / ─ /mcp   │
 │        │                                                                               │
 │        ▼                                                                               │
 │ mcp.ts  McpServer (fresh per request, stateless) ── zod schemas/descriptions           │
 │        │                                                                               │
 │        ▼                                                                               │
-│ capture.ts  inspect_page · screenshot · evaluate · a11y · run_flow                     │
+│ capture.ts  inspect_page · screenshot · evaluate · a11y · run_flow   (help in mcp.ts)   │
 │        │  precheck URL ─ semaphore (MAX_CONCURRENCY 1-2) ─ fresh BrowserContext        │
 │        ▼                                                                               │
 │ browser.ts  single headless Chromium (lazy)                                            │
@@ -37,7 +37,7 @@ agent (MCP client)
 ### Request flow
 
 1. Express logs the request (method, path, status, duration — no headers/query), sets hardening headers, parses JSON (1 MB cap).
-2. The bearer gate rejects everything except `GET /healthz` with `401` JSON-RPC error `-32001` (constant-time digest compare).
+2. The bearer gate rejects everything except `GET /healthz` with `401` and the suite body `{"error":"unauthorized","message":"a valid Authorization: Bearer token is required"}` (constant-time digest compare; no `WWW-Authenticate`).
 3. `POST /mcp` builds a fresh `McpServer` + `StreamableHTTPServerTransport` (`sessionIdGenerator: undefined`, `enableJsonResponse: true`), connects and handles the request, then closes both. There are no sessions.
 4. Tool handlers validate input with zod, then call `CaptureService`.
 5. `CaptureService` pre-checks the URL with the policy (fail fast, no browser), acquires the concurrency semaphore (queue with timeout), creates a fresh `BrowserContext` (viewport, colour scheme, `serviceWorkers: "block"`, no storage reuse), installs a `page.route` guard for the redirect cap, navigates, collects, and closes the context in `finally` (plus a watchdog that closes it if the call exceeds its budget).
@@ -55,7 +55,7 @@ With a proxy as the only egress path, every one of those is a fresh policy check
 
 ## Tool surface
 
-Five tools: `inspect_page`, `screenshot`, `evaluate`, `a11y`, `run_flow`. `console` and `network` are folded into `inspect_page` (console errors/warnings, failed requests, optional `include_requests`) to keep the surface small and orthogonal — see `docs/decision-log.md` D2.
+Six tools: `help` (the usage guide, served by `mcp.ts`), `inspect_page`, `screenshot`, `evaluate`, `a11y`, `run_flow`. `initialize` also carries a short `instructions` string. `console` and `network` are folded into `inspect_page` (console errors/warnings, failed requests, optional `include_requests`) to keep the surface small and orthogonal — see `docs/decision-log.md` D2.
 
 Screenshots return both an MCP image content block and JSON metadata (dimensions read from the PNG IHDR). PNG dimensions are parsed without a dependency.
 
@@ -82,5 +82,5 @@ Screenshots return both an MCP image content block and JSON metadata (dimensions
 - Base `node:22-bookworm-slim`; runtime installs Chromium headless shell + OS deps at `/ms-playwright`.
 - Non-root uid/gid 10001, `read_only: true`, `/tmp` tmpfs (`HOME=/tmp` so Chromium's profile/cache go there), `cap_drop: ALL`, `no-new-privileges`.
 - `--no-sandbox` is required (the Chromium sandbox is unusable under these constraints); accepted risk AR-1 in the threat model.
-- Own bridge network `browser-qa-net` (compose `name: browser-qa-net`); the host port is published only on the host's LAN IP (`192.0.2.10` in the example) (`${PORT:-8788}` → container `8788`). Not on `proxy-net`, not behind nginx-proxy-manager. `init: true` reaps any orphaned Chromium children.
+- Container `agent-infra-browser-qa-mcp` (image `agent-infra-browser-qa-mcp:latest`), own bridge network `agent-infra-browser-qa-mcp-net` (compose service `browser-qa-mcp`); the host port is published only on the host's LAN IP (`192.0.2.10` in the example) (`${PORT:-8794}` → container `8794`). Not on `proxy-net`, not behind nginx-proxy-manager. `init: true` reaps any orphaned Chromium children.
 - Healthcheck: `GET /healthz` never launches the browser, so the container reports healthy before the first tool call.

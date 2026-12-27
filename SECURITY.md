@@ -4,7 +4,7 @@ browser-qa-mcp is a LAN-only, bearer-token protected browser-execution service. 
 
 ## Reporting a vulnerability
 
-Please report security issues privately via GitHub's "Report a vulnerability" (Security → Advisories) on `niels-emmer/browser-qa-mcp`, or by opening a minimal issue that does not include exploit details. Do not include tokens or live URLs in reports.
+Please report security issues privately via GitHub's "Report a vulnerability" (Security → Advisories) on `niels-emmer/agent-infra-browser-qa-mcp`, or by opening a minimal issue that does not include exploit details. Do not include tokens or live URLs in reports.
 
 ## Security model (summary)
 
@@ -19,4 +19,4 @@ The full STRIDE threat model and accepted-risk register live in [docs/threat-mod
 
 ## Secrets
 
-Never commit `.env`, tokens or credentials. The bearer token is generated with `openssl rand -hex 32` and kept only in the host `.env` (mode 600) and the operator's local `browserqa.env` (mode 600).
+Never commit `.env`, tokens or credentials. The bearer token is generated with `openssl rand -hex 32` and kept only in the host `.env` (mode 600) and the operator's `~/.config/opencode/agent-infra.env` (mode 600, `BROWSER_QA_MCP_TOKEN`).

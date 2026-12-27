@@ -18,7 +18,7 @@ ENV NODE_ENV=production \
     XDG_CACHE_HOME=/tmp/.cache \
     XDG_CONFIG_HOME=/tmp/.config \
     BIND_HOST=0.0.0.0 \
-    PORT=8788
+    PORT=8794
 WORKDIR /app
 
 # Install headless Chromium (shell only — smallest download) plus the OS
@@ -38,9 +38,9 @@ RUN groupadd --system --gid 10001 app \
 COPY --from=build /app/dist ./dist
 
 USER 10001:10001
-EXPOSE 8788
+EXPOSE 8794
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:8788/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8794/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 CMD ["node", "dist/index.js"]

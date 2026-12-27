@@ -17,16 +17,17 @@ set -a; . ./.env; set +a
 ## Run
 
 ```sh
-npm run dev        # tsx watch src/index.ts — listens on :8788
+npm run dev        # tsx watch src/index.ts — listens on :8794
 npm run build && npm start   # compiled output
 ```
 
 Verify:
 
 ```sh
-curl -fsS http://127.0.0.1:8788/healthz
-curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8788/mcp   # 401 without token
-curl -fsS http://127.0.0.1:8788/openapi.json -H "Authorization: Bearer $MCP_TOKEN" | head -c 400
+curl -fsS http://127.0.0.1:8794/healthz
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8794/mcp   # 401 without token
+curl -fsS http://127.0.0.1:8794/openapi.json -H "Authorization: Bearer $MCP_TOKEN" | head -c 400
+curl -fsS http://127.0.0.1:8794/ -H "Authorization: Bearer $MCP_TOKEN"
 ```
 
 Run the local fixture pages (`test/fixture-server.ts`) in one terminal and point tools at it:
@@ -67,7 +68,7 @@ npm test
 
 ## Adding or changing a tool
 
-1. Zod schema + description in `src/mcp.ts` (`TOOL_SHAPES`, `TOOL_DESCRIPTIONS`) — descriptions are what the calling model reads.
+1. Zod schema + description in `src/mcp.ts` (`TOOL_SHAPES`, `TOOL_DESCRIPTIONS`) — descriptions are what the calling model reads. (`help` lives in `TOOL_SHAPES` with an empty object schema.)
 2. Implementation in `src/capture.ts` (use `withContext`, `precheck`, `installRequestGuards`, `okResult`/`errorResult`).
 3. `/openapi.json` picks the tool up automatically via `toolDocs()`.
 4. Tests in `test/tools.test.ts` + `test/mcp.test.ts`.

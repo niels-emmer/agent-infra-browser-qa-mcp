@@ -81,6 +81,7 @@ export const flowStepSchema = z.discriminatedUnion("action", [
 ]);
 
 export const TOOL_SHAPES = {
+  help: {},
   inspect_page: {
     url: urlSchema,
     viewport: viewportSchema.optional(),
@@ -131,6 +132,7 @@ export const TOOL_SHAPES = {
 } as const;
 
 export const TOOL_DESCRIPTIONS = {
+  help: "Return the onboarding and usage guide for browser-qa-mcp.",
   inspect_page:
     "Load a URL in headless Chromium and report whether it loads cleanly. Returns {status, title, final_url, console:{errors,warnings}, page_errors, failed_requests (network failures + HTTP >= 400), timing_ms}. Optional include_requests adds the request list with statuses (console/network views are folded into this tool). One call answers: does this page load cleanly?",
   screenshot:
@@ -142,6 +144,42 @@ export const TOOL_DESCRIPTIONS = {
   run_flow:
     "Run an ordered flow of up to 12 steps in one fresh browser context: goto, click, fill, press, wait_for, evaluate, screenshot. Returns per-step results, evaluated values, screenshots (image content) and the console/network errors seen. Stops at the first failed step.",
 } as const;
+
+export const INSTRUCTIONS =
+  "Shared headless-browser QA service for agents. Call `help` first. Tools: inspect_page, screenshot, evaluate, a11y, run_flow.";
+
+export const HELP = `# browser-qa-mcp — shared headless-browser QA for agents
+
+Every tool takes a URL, runs in a fresh headless Chromium context (stateless) and returns compact JSON.
+The SSRF policy applies: private ranges are denied unless allow-listed (ALLOWED_CIDRS); always-denied ranges
+(link-local/metadata, multicast, reserved, NAT64, 6to4) cannot be opened.
+
+## Tools
+- \`help\` — this guide.
+- \`inspect_page(url, viewport?, wait_until?, wait_for_selector?, timeout_ms?, include_requests?)\` —
+  load a page and report {status, title, final_url, console:{errors,warnings}, page_errors,
+  failed_requests, timing_ms}; include_requests adds the request list. Start here: "does it load cleanly?"
+- \`screenshot(url, viewport?, full_page?, selector?, color_scheme?, wait_for_selector?, timeout_ms?)\` —
+  PNG screenshot as MCP image content + metadata {width, height, bytes, final_url, status}.
+- \`evaluate(url, expression, viewport?, wait_for_selector?, timeout_ms?)\` — run a JavaScript expression
+  in the page and return its JSON-serialisable result (capped at 64 KB).
+- \`a11y(url, viewport?, wait_until?, wait_for_selector?, timeout_ms?)\` — Playwright ARIA accessibility
+  snapshot of the page body.
+- \`run_flow(steps[], viewport?, timeout_ms?)\` — up to 12 ordered steps in one fresh context:
+  goto, click, fill, press, wait_for, evaluate, screenshot. Stops at the first failed step.
+
+## HTTP
+- \`GET /healthz\` (open) · \`GET /openapi.json\` · \`GET /\` · \`POST /mcp\` (all bearer; Streamable HTTP, JSON responses).
+
+## Notes
+- Raw curl calls to /mcp need \`Accept: application/json, text/event-stream\`.
+- Results come back as \`structuredContent\` plus a JSON text block; errors are \`{error, code?}\`.
+`;
+
+function helpResult(): ToolResult {
+  const data = { help: HELP };
+  return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data };
+}
 
 /** Strip URLs (which may carry query strings) before writing an error to the log. */
 function sanitiseForLog(message: string): string {
@@ -158,7 +196,7 @@ function logToolCall(tool: string, ok: boolean, startedAt: number, error?: strin
 }
 
 export function buildMcpServer(manager: BrowserManager, config: AppConfig): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: VERSION });
+  const server = new McpServer({ name: SERVER_NAME, version: VERSION }, { instructions: INSTRUCTIONS });
   const capture = new CaptureService(manager, config);
 
   async function guarded(tool: string, fn: () => Promise<ToolResult>): Promise<ToolResult> {
@@ -176,6 +214,16 @@ export function buildMcpServer(manager: BrowserManager, config: AppConfig): McpS
       return errorResult(message, typeof code === "string" ? code : undefined);
     }
   }
+
+  server.registerTool(
+    "help",
+    {
+      title: "Help",
+      description: TOOL_DESCRIPTIONS.help,
+      inputSchema: TOOL_SHAPES.help,
+    },
+    () => helpResult(),
+  );
 
   server.registerTool(
     "inspect_page",
