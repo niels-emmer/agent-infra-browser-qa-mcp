@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { BrowserManager } from "../src/browser.js";
+import { HELP, INSTRUCTIONS, TOOL_DESCRIPTIONS } from "../src/mcp.js";
 import { startFixtureServer, type FixtureServer } from "./fixture-server.js";
 import {
   callTool,
@@ -70,6 +71,20 @@ test("tools/list returns the agreed six tools with schemas", async () => {
       assert.ok(tool.inputSchema.properties.url || tool.inputSchema.properties.steps, `${tool.name} input schema looks empty`);
     }
   }
+});
+
+test("usage contract triggers are present in instructions, tool descriptions and help", () => {
+  for (const phrase of ["Use for UI changes", "inspect_page first", "rendered check not possible"]) {
+    assert.ok(INSTRUCTIONS.includes(phrase), `instructions missing ${JSON.stringify(phrase)}`);
+  }
+  assert.ok(TOOL_DESCRIPTIONS.inspect_page.startsWith("Start here"), "inspect_page description must say Start here");
+  assert.ok(TOOL_DESCRIPTIONS.screenshot.includes("after inspect_page"));
+  assert.ok(TOOL_DESCRIPTIONS.evaluate.includes("after inspect_page"));
+  assert.ok(TOOL_DESCRIPTIONS.a11y.includes("after inspect_page"));
+  assert.ok(TOOL_DESCRIPTIONS.run_flow.includes("multi-step interactions"));
+  assert.ok(TOOL_DESCRIPTIONS.help.includes("when to use browser-qa-mcp"));
+  assert.ok(HELP.includes("## When to use"));
+  assert.ok(HELP.includes("rendered check: not possible"));
 });
 
 test("tools/call help returns the usage guide as structuredContent", async () => {

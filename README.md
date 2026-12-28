@@ -19,6 +19,8 @@ Agents are the users. There is no UI and no login. The service is **LAN-only, be
 
 `console` and `network` are folded into `inspect_page` (`console`, `failed_requests`, optional `include_requests`) to keep the tool surface small.
 
+**When to use:** any UI change, rendered-page check, web deployment verification, or client-side bug — not for pure backend/CLI/library work. Start with `inspect_page`, then `a11y` / `screenshot` / `evaluate` / `run_flow`; check mobile (~390px) and desktop (~1280px) where layout matters. The always-on contract is [AGENT-USAGE.md](AGENT-USAGE.md) (mirrored in the MCP `instructions` and tool descriptions).
+
 ## HTTP endpoints
 
 | Method & path | Auth | Purpose |
@@ -116,7 +118,7 @@ The server deploy flow (pre-built `linux/amd64` image shipped via `docker save |
 ```sh
 npm run lint        # ESLint
 npm run typecheck   # tsc --noEmit (src + tests)
-npm test            # 64 tests: unit (URL policy, auth incl. suite 401 body + GET /, limits, proxy) + real Chromium against local fixtures + MCP handshake (help tool, instructions)
+npm test            # 65 tests: unit (URL policy, auth incl. suite 401 body + GET /, limits, proxy) + real Chromium against local fixtures + MCP handshake (help tool, instructions, usage-contract triggers)
 ```
 
 The tests prove, against a local fixture server: `inspect_page` returns status/title and detects a console error + failed requests; `screenshot` returns a real PNG (magic bytes + dimensions); `evaluate` returns expected JSON; `a11y` returns a non-empty snapshot; `run_flow` completes a click sequence and returns screenshots; the URL guard rejects `file:///etc/passwd`, `http://169.254.169.254/`, and redirects to metadata; loopback requests from a page go through the proxy and are blocked with 403 (proxy bypass disabled); the proxy itself refuses disallowed GET/CONNECT targets and caps response size; console/result caps, redirect cap, schema validation and auth-before-body-parse hold.
@@ -143,6 +145,7 @@ docs/             ARCHITECTURE, DEVELOPMENT, DEPLOYMENT, decision-log, threat-mo
 ## Documentation
 
 - [INSTALL.md](INSTALL.md) — the "ask your agent to install it" prompt + manual steps
+- [AGENT-USAGE.md](AGENT-USAGE.md) — when your agent should use it (always-on usage contract)
 - [API.md](API.md) — agent-facing API contract
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the pieces fit
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — local development

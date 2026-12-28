@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+- Agent usage contract: MCP server `instructions`, `help` (`## When to use`) and tool descriptions
+  now state when to use browser-qa-mcp (UI changes, rendered-page checks, deploy verification,
+  client-side bugs — not backend/CLI work; `inspect_page` first, then `a11y`/`screenshot`/`evaluate`/`run_flow`;
+  say "rendered check: not possible" when unavailable); new `AGENT-USAGE.md` (delimited block) for
+  always-on global instructions; `INSTALL.md` prompt and manual steps install it, offboarding removes it.
+
 ## [0.1.0] — 2026-12-27
 
 Initial release.

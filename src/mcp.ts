@@ -132,27 +132,33 @@ export const TOOL_SHAPES = {
 } as const;
 
 export const TOOL_DESCRIPTIONS = {
-  help: "Return the onboarding and usage guide for browser-qa-mcp.",
+  help: "Return the usage guide, including when to use browser-qa-mcp.",
   inspect_page:
-    "Load a URL in headless Chromium and report whether it loads cleanly. Returns {status, title, final_url, console:{errors,warnings}, page_errors, failed_requests (network failures + HTTP >= 400), timing_ms}. Optional include_requests adds the request list with statuses (console/network views are folded into this tool). One call answers: does this page load cleanly?",
+    "Start here for UI changes, rendered-page checks, deploy verification and client-side bugs: load a URL in headless Chromium and report whether it loads cleanly. Returns {status, title, final_url, console:{errors,warnings}, page_errors, failed_requests (network failures + HTTP >= 400), timing_ms}. Optional include_requests adds the request list with statuses.",
   screenshot:
-    "Capture a PNG screenshot of a URL (default viewport 1440x900) and return it as MCP image content plus metadata {width, height, bytes, final_url, status}. Supports full_page, element selector, and light/dark color scheme.",
+    "Use to visually check a page after inspect_page: capture a PNG screenshot of a URL (default viewport 1440x900) and return it as MCP image content plus metadata {width, height, bytes, final_url, status}. Supports full_page, element selector, and light/dark color scheme.",
   evaluate:
-    "Load a URL, run a JavaScript expression in the page and return its JSON-serialisable result (capped at 64 KB). Example: document.querySelector('#services').dataset.ssr === undefined. No Node.js or filesystem access — runs inside the browser page only.",
+    "Use after inspect_page when you need runtime page state or behaviour: load a URL, run a JavaScript expression in the page and return its JSON-serialisable result (capped at 64 KB). Example: document.querySelector('#services').dataset.ssr === undefined. No Node.js or filesystem access — runs inside the browser page only.",
   a11y:
-    "Load a URL and return the Playwright ARIA accessibility snapshot of the page body (YAML-like text). Use it to read structure, roles and names without a screenshot.",
+    "Use after inspect_page when accessibility matters: load a URL and return the Playwright ARIA accessibility snapshot of the page body (YAML-like text). Use it to read structure, roles and names without a screenshot.",
   run_flow:
-    "Run an ordered flow of up to 12 steps in one fresh browser context: goto, click, fill, press, wait_for, evaluate, screenshot. Returns per-step results, evaluated values, screenshots (image content) and the console/network errors seen. Stops at the first failed step.",
+    "Use to test multi-step interactions in a UI: run an ordered flow of up to 12 steps in one fresh browser context: goto, click, fill, press, wait_for, evaluate, screenshot. Returns per-step results, evaluated values, screenshots (image content) and the console/network errors seen. Stops at the first failed step.",
 } as const;
 
 export const INSTRUCTIONS =
-  "Shared headless-browser QA service for agents. Call `help` first. Tools: inspect_page, screenshot, evaluate, a11y, run_flow.";
+  "Shared headless-browser QA service for agents. Call `help` first. Use for UI changes, rendered-page checks, live deploy verification and client-side bugs — not for pure backend/CLI work: inspect_page first, then a11y, screenshot, evaluate, run_flow. If unavailable, say rendered check not possible.";
 
 export const HELP = `# browser-qa-mcp — shared headless-browser QA for agents
 
 Every tool takes a URL, runs in a fresh headless Chromium context (stateless) and returns compact JSON.
 The SSRF policy applies: private ranges are denied unless allow-listed (ALLOWED_CIDRS); always-denied ranges
 (link-local/metadata, multicast, reserved, NAT64, 6to4) cannot be opened.
+
+## When to use
+- Any UI change, rendered-page check, web deployment verification, or client-side bug — not for pure backend/CLI/library work.
+- Start with \`inspect_page(url)\` (status, console errors, failed requests), then \`a11y\`, \`screenshot\`, \`evaluate\`, or \`run_flow\`.
+- Check mobile (~390px) and desktop (~1280px) where layout matters; respect the SSRF policy.
+- Service unavailable → report "rendered check: not possible"; never claim a page was checked without it.
 
 ## Tools
 - \`help\` — this guide.

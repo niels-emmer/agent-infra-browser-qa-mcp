@@ -60,6 +60,8 @@ curl -fsS "$BASE/mcp" -H "Authorization: Bearer $TOKEN" -H "$ACCEPT" -H 'Content
 
 ## Tools
 
+When to call these (the usage contract): [AGENT-USAGE.md](AGENT-USAGE.md) — also mirrored in the MCP server `instructions` and each tool description.
+
 Every tool takes a `url` (absolute `http://` or `https://`) and is **stateless per call**: a fresh browser context (no cookies, login or storage carried over) is created and discarded. Results are returned both as a text content block containing JSON (`content[0].text`, parse it) and as `structuredContent`.
 
 Common optional arguments:

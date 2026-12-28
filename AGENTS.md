@@ -11,7 +11,7 @@ npm ci
 npx playwright install --only-shell chromium   # local Chromium for the tests
 npm run lint
 npm run typecheck
-npm test                                        # 64 tests incl. real Chromium + MCP handshake
+npm test                                        # 65 tests incl. real Chromium + MCP handshake
 npm run build && npm start                      # compiled dist/
 npm run dev                                     # tsx watch
 ```
@@ -30,6 +30,7 @@ Run the server locally: `cp .env.example .env`, set `MCP_TOKEN`, `set -a; . ./.e
 - `src/url-policy.ts` — pure URL/CIDR/IP policy with injectable resolver (unit-tested with no network).
 - `src/limits.ts` — concurrency semaphore with queue timeout (`BusyError` → `server_busy`).
 - `src/openapi.ts`, `src/logger.ts`, `src/version.ts`.
+- `AGENT-USAGE.md` — the agent usage contract (when to use browser-qa-mcp, tool flow, rules), wrapped in `agent-infra:browser-qa-mcp:start`/`end` markers so it can be copied into any agent's global instructions.
 
 ## Invariants / traps
 
@@ -45,6 +46,7 @@ Run the server locally: `cp .env.example .env`, set `MCP_TOKEN`, `set -a; . ./.e
 - No persistent state: no SQLite, no volumes. Anything added that stores data needs a threat-model update and backup story.
 - Docker image ships Chromium headless shell; the runtime has `read_only: true` and `/tmp` tmpfs (`HOME=/tmp`). Anything writing outside `/tmp` at runtime will fail in production.
 - Start scripts/README/API.md must stay true; update them in the same change that alters a tool, arg or endpoint.
+- **Agent usage contract stays in sync:** the MCP `INSTRUCTIONS`, the `HELP` text (`## When to use`), the tool descriptions (`TOOL_DESCRIPTIONS`, also in OpenAPI `x-mcp-tools` / `x-mcp-tool-summaries`) and `AGENT-USAGE.md` must carry the same when-to-use triggers; change them together. A test asserts the key phrases.
 
 ## Deploy (summary — full runbook in `docs/DEPLOYMENT.md`)
 
@@ -59,6 +61,7 @@ Server (`ssh server`, 192.0.2.10, user `deploy`) has no npm/GitHub access. Build
 
 - API contract: `API.md`
 - Install + offboarding: `INSTALL.md`
+- Agent usage: `AGENT-USAGE.md`
 - Decisions: `docs/decision-log.md`
 - Threat model: `docs/threat-models/browser-qa-mcp.md`
 - Deploy: `docs/DEPLOYMENT.md`

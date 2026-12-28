@@ -1,5 +1,17 @@
 # Decision log
 
+## D19 — agent usage contract (three layers) (2026-12-28)
+
+**Problem:** an agent only calls browser-qa-mcp if it knows *when* to — a connected MCP server is inert unless the model is told to verify rendered pages before saying "done".
+
+**Layer 1 — MCP `INSTRUCTIONS` + tool descriptions (universal).** The server `instructions`, the `help` text (`## When to use`) and each tool description carry the trigger phrases ("Use for UI changes", "Start here", "Use after inspect_page", "rendered check not possible"). Every MCP client sees these on connect, with no install step. Rejected: relying on `help` alone (the agent must call it first).
+
+**Layer 2 — `AGENT-USAGE.md` + INSTALL prompt (install-time always-on).** A repo-root block wrapped in `agent-infra:browser-qa-mcp:start`/`end` markers is copied into the host's global instructions (OpenCode `instructions` array, or `AGENTS.md`/`CLAUDE.md`), so the rule is present before the first tool call. Delimiters make re-install and offboarding idempotent. Rejected: editing the user's global config from the server (no write access, host-specific).
+
+**Layer 3 — no cross-service coupling.** browser-qa-mcp does not know about claimd/atlas/keyward/signalhub/blackbox; the suite-level combined contract lives in the `agent-infra` repo. Each service owns its own block.
+
+**Invariant:** the three surfaces (instructions, tool descriptions/help, `AGENT-USAGE.md`) must keep the same when-to-use triggers; a test asserts the key phrases.
+
 ## D1 — Node 22 + TypeScript + Playwright + official MCP SDK (2026-12-26)
 
 **Decision:** Node 22/TypeScript, Playwright (Chromium headless shell), `@modelcontextprotocol/sdk` Streamable HTTP transport, Express 5, zod 4.
